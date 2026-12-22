@@ -5,36 +5,38 @@ import { getCountry, type CountryCode } from "@/lib/countries";
 import { getRequestUser } from "@/lib/request-user";
 import { newShareToken, serializeInvoice } from "@/lib/invoice-serialize";
 
+const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
+
 const clientSchema = z.object({
-  name: z.string(),
-  email: z.string().optional().default(""),
-  phone: z.string().optional().default(""),
-  addressLine1: z.string().optional().default(""),
-  addressLine2: z.string().optional().default(""),
-  city: z.string().optional().default(""),
-  state: z.string().optional().default(""),
-  postalCode: z.string().optional().default(""),
-  country: z.string().optional().default(""),
-  taxId: z.string().optional().default(""),
+  name: z.string().trim().max(200),
+  email: z.string().max(200).optional().default(""),
+  phone: z.string().max(50).optional().default(""),
+  addressLine1: z.string().max(200).optional().default(""),
+  addressLine2: z.string().max(200).optional().default(""),
+  city: z.string().max(100).optional().default(""),
+  state: z.string().max(100).optional().default(""),
+  postalCode: z.string().max(30).optional().default(""),
+  country: z.string().max(100).optional().default(""),
+  taxId: z.string().max(100).optional().default(""),
 });
 
 const lineSchema = z.object({
-  id: z.string(),
-  description: z.string(),
-  quantity: z.number(),
-  rate: z.number(),
-  taxRate: z.number(),
-  hsn: z.string().optional(),
+  id: z.string().min(1).max(100),
+  description: z.string().max(500),
+  quantity: z.number().finite().min(0).max(1_000_000),
+  rate: z.number().finite().min(0).max(100_000_000),
+  taxRate: z.number().finite().min(0).max(100),
+  hsn: z.string().max(30).optional(),
 });
 
 const createSchema = z.object({
   status: z.enum(["draft", "sent", "paid"]),
-  issueDate: z.string(),
-  dueDate: z.string(),
-  notes: z.string().optional().default(""),
+  issueDate: isoDateSchema,
+  dueDate: isoDateSchema,
+  notes: z.string().max(5000).optional().default(""),
   interstate: z.boolean().optional().default(false),
   client: clientSchema,
-  items: z.array(lineSchema).min(1),
+  items: z.array(lineSchema).min(1).max(200),
 });
 
 export async function GET(req: Request) {
@@ -65,47 +67,59 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const parsed = createSchema.safeParse(await req.json());
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const parsed = createSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid invoice" }, { status: 400 });
   }
 
-  const business = await prisma.business.findUnique({
-    where: { userId: user.id },
-  });
-  if (!business) {
-    return NextResponse.json(
-      { error: "Save your business profile before creating an invoice" },
-      { status: 400 }
-    );
-  }
-
-  if (user.plan === "free") {
-    const start = new Date();
-    start.setDate(1);
-    start.setHours(0, 0, 0, 0);
-    const count = await prisma.invoice.count({
-      where: { userId: user.id, createdAt: { gte: start } },
-    });
-    if (count >= 15) {
-      return NextResponse.json(
-        {
-          error:
-            "Free plan allows 15 invoices this month. Upgrade on the Account page when paid plans are live.",
-        },
-        { status: 402 }
-      );
-    }
-  }
-
-  const pack = getCountry(business.countryCode as CountryCode);
-  const seq = business.nextInvoiceSeq;
-  const number = `${pack.numberPrefix}${String(seq).padStart(4, "0")}`;
   const shouldShare =
     parsed.data.status === "sent" || parsed.data.status === "paid";
   const shareToken = shouldShare ? newShareToken() : null;
 
-  const invoice = await prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
+    const business = await tx.business.findUnique({
+      where: { userId: user.id },
+    });
+    if (!business) {
+      return {
+        error: "Save your business profile before creating an invoice",
+        status: 400 as const,
+      };
+    }
+
+    if (user.plan === "free") {
+      const now = new Date();
+      const startUtc = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
+      );
+      const count = await tx.invoice.count({
+        where: { userId: user.id, createdAt: { gte: startUtc } },
+      });
+      if (count >= 15) {
+        return {
+          error:
+            "Free plan allows 15 invoices this month. Upgrade on the Account page when paid plans are live.",
+          status: 402 as const,
+        };
+      }
+    }
+
+    const pack = getCountry(business.countryCode as CountryCode);
+    const updatedBiz = await tx.business.update({
+      where: { userId: user.id },
+      data: { nextInvoiceSeq: { increment: 1 } },
+      select: { nextInvoiceSeq: true },
+    });
+    const seq = updatedBiz.nextInvoiceSeq - 1;
+    const number = `${pack.numberPrefix}${String(seq).padStart(4, "0")}`;
+
     const created = await tx.invoice.create({
       data: {
         userId: user.id,
@@ -121,15 +135,18 @@ export async function POST(req: Request) {
         sharedAt: shareToken ? new Date() : null,
       },
     });
-    await tx.business.update({
-      where: { userId: user.id },
-      data: { nextInvoiceSeq: seq + 1 },
-    });
-    return created;
+    return { invoice: created };
   });
 
+  if ("error" in result) {
+    return NextResponse.json(
+      { error: result.error },
+      { status: result.status }
+    );
+  }
+
   return NextResponse.json(
-    { invoice: serializeInvoice(invoice) },
+    { invoice: serializeInvoice(result.invoice) },
     { status: 201 }
   );
 }

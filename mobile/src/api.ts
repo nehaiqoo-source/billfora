@@ -123,6 +123,19 @@ export async function createInvoice(token: string, body: CreateInvoiceInput) {
   return parseJson(res) as Promise<{ invoice: InvoiceListItem }>;
 }
 
+export async function fetchBusiness(token: string) {
+  const res = await fetch(`${API_BASE}/api/business`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseJson(res) as Promise<{
+    business: {
+      name: string;
+      countryCode: string;
+      defaultTaxRate: number;
+    } | null;
+  }>;
+}
+
 export async function createShareLink(token: string, id: string) {
   const res = await fetch(`${API_BASE}/api/invoices/${id}/share`, {
     method: "POST",

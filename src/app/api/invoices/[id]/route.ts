@@ -6,7 +6,7 @@ import { serializeInvoice } from "@/lib/invoice-serialize";
 
 const patchSchema = z.object({
   status: z.enum(["draft", "sent", "paid"]).optional(),
-  notes: z.string().optional(),
+  notes: z.string().max(5000).optional(),
 });
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -42,7 +42,13 @@ export async function PATCH(req: Request, ctx: Ctx) {
   }
 
   const { id } = await ctx.params;
-  const parsed = patchSchema.safeParse(await req.json());
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+  const parsed = patchSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid patch" }, { status: 400 });
   }

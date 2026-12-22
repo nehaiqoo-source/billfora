@@ -11,7 +11,12 @@ const bodySchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    const json = await req.json();
+    let json: unknown;
+    try {
+      json = await req.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
     const parsed = bodySchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json(

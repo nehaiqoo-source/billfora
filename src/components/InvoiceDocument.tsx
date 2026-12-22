@@ -110,8 +110,8 @@ export function InvoiceDocument({
             From
           </p>
           <p className="font-semibold text-ink">{business.name}</p>
-          {fromLines.map((l) => (
-            <p key={l} className="text-sm text-ink-muted">
+          {fromLines.map((l, idx) => (
+            <p key={`${idx}-${l}`} className="text-sm text-ink-muted">
               {l}
             </p>
           ))}
@@ -130,8 +130,8 @@ export function InvoiceDocument({
             Bill to
           </p>
           <p className="font-semibold text-ink">{invoice.client.name}</p>
-          {toLines.map((l) => (
-            <p key={l} className="text-sm text-ink-muted">
+          {toLines.map((l, idx) => (
+            <p key={`${idx}-${l}`} className="text-sm text-ink-muted">
               {l}
             </p>
           ))}

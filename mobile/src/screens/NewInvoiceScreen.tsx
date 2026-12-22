@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { createInvoice } from "../api";
+import { createInvoice, fetchBusiness } from "../api";
 import { useAuth } from "../auth";
 import type { RootStackParamList } from "../navigation";
 
@@ -44,6 +44,23 @@ export function NewInvoiceScreen({ navigation }: Props) {
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    fetchBusiness(token)
+      .then((res) => {
+        if (active && res.business && Number.isFinite(res.business.defaultTaxRate)) {
+          setTaxRate(String(res.business.defaultTaxRate));
+        }
+      })
+      .catch(() => {
+        // Keep fallback default if offline
+      });
+    return () => {
+      active = false;
+    };
+  }, [token]);
 
   const preview = useMemo(() => {
     const qty = Number(quantity) || 0;

@@ -1,24 +1,33 @@
 import { NextResponse } from "next/server";
 import { compare } from "bcryptjs";
 import { SignJWT } from "jose";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { secretKey } from "@/lib/request-user";
 
+const loginSchema = z.object({
+  email: z.string().email().max(200),
+  password: z.string().min(1).max(200),
+});
+
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => null)) as {
-    email?: string;
-    password?: string;
-  } | null;
+  let raw: unknown;
+  try {
+    raw = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
 
-  const email = body?.email?.trim().toLowerCase();
-  const password = body?.password ?? "";
-
-  if (!email || !password) {
+  const parsed = loginSchema.safeParse(raw);
+  if (!parsed.success) {
     return NextResponse.json(
-      { error: "Email and password are required." },
+      { error: "Valid email and password are required." },
       { status: 400 }
     );
   }
+
+  const email = parsed.data.email.trim().toLowerCase();
+  const password = parsed.data.password;
 
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user?.passwordHash) {

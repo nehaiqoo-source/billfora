@@ -1,6 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { useSession } from "next-auth/react";
 import type { BusinessProfile, Invoice } from "./types";
 import type { CountryCode } from "./countries";
@@ -32,7 +40,9 @@ function mapBusiness(raw: Record<string, unknown> | null): BusinessProfile | nul
   };
 }
 
-export function useCloudData(): CloudAppData {
+const CloudDataContext = createContext<CloudAppData | null>(null);
+
+export function CloudDataProvider({ children }: { children: ReactNode }) {
   const { status } = useSession();
   const [business, setBusiness] = useState<BusinessProfile | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -43,6 +53,10 @@ export function useCloudData(): CloudAppData {
 
   const refresh = useCallback(async () => {
     if (status !== "authenticated") {
+      setBusiness(null);
+      setInvoices([]);
+      setNextInvoiceSeq(1);
+      setPlan("free");
       setLoading(false);
       return;
     }
@@ -68,21 +82,39 @@ export function useCloudData(): CloudAppData {
   useEffect(() => {
     if (status === "loading") return;
     if (status === "unauthenticated") {
+      setBusiness(null);
+      setInvoices([]);
+      setNextInvoiceSeq(1);
+      setPlan("free");
       setLoading(false);
       return;
     }
     void refresh();
   }, [status, refresh]);
 
-  return {
-    business,
-    invoices,
-    nextInvoiceSeq,
-    plan,
-    loading,
-    error,
-    refresh,
-  };
+  return createElement(
+    CloudDataContext.Provider,
+    {
+      value: {
+        business,
+        invoices,
+        nextInvoiceSeq,
+        plan,
+        loading,
+        error,
+        refresh,
+      },
+    },
+    children
+  );
+}
+
+export function useCloudData(): CloudAppData {
+  const ctx = useContext(CloudDataContext);
+  if (!ctx) {
+    throw new Error("useCloudData must be used inside CloudDataProvider");
+  }
+  return ctx;
 }
 
 export async function saveBusinessCloud(

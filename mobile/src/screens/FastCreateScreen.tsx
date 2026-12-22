@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { createInvoice } from "../api";
+import { createInvoice, fetchBusiness } from "../api";
 import { useAuth } from "../auth";
 import type { RootStackParamList } from "../navigation";
 
@@ -38,15 +38,32 @@ export function FastCreateScreen({ navigation }: Props) {
   const [clientName, setClientName] = useState("");
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
+  const [taxRate, setTaxRate] = useState(18);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    fetchBusiness(token)
+      .then((res) => {
+        if (active && res.business && Number.isFinite(res.business.defaultTaxRate)) {
+          setTaxRate(res.business.defaultTaxRate);
+        }
+      })
+      .catch(() => {
+        // Keep fallback default if offline
+      });
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
   const rate = Number(amount) || 0;
-  const taxRate = 18;
   const preview = useMemo(() => {
     const tax = (rate * taxRate) / 100;
     return { tax, total: rate + tax };
-  }, [rate]);
+  }, [rate, taxRate]);
 
   async function create() {
     if (!token) return;
@@ -159,7 +176,7 @@ export function FastCreateScreen({ navigation }: Props) {
               placeholderTextColor="#9ca3af"
               autoFocus
             />
-            <Text style={styles.hint}>Tax default 18% — edit later on web if needed.</Text>
+            <Text style={styles.hint}>Tax default {taxRate}% — edit later on web if needed.</Text>
             <View style={styles.row}>
               <Pressable style={styles.ghost} onPress={() => setStep("what")}>
                 <Text style={styles.ghostText}>Back</Text>

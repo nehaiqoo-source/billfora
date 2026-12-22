@@ -4,7 +4,7 @@ const path = require("path");
 const DEV = process.argv.includes("--dev");
 const APP_URL =
   process.env.BILLFORA_URL ||
-  (DEV ? "http://localhost:3000" : "https://billfora.com");
+  (DEV ? "http://localhost:3000" : "https://billfora.vercel.app");
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -23,7 +23,14 @@ function createWindow() {
   win.loadURL(APP_URL);
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        shell.openExternal(parsed.toString());
+      }
+    } catch {
+      // Ignore malformed URLs
+    }
     return { action: "deny" };
   });
 }

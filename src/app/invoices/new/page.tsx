@@ -65,14 +65,6 @@ export default function NewInvoicePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (data.loading) {
-    return (
-      <AppShell title="New invoice">
-        <p className="text-ink-muted">Loading…</p>
-      </AppShell>
-    );
-  }
-
   useEffect(() => {
     if (business && !taxSynced) {
       setItems((prev) =>
@@ -85,6 +77,14 @@ export default function NewInvoicePage() {
       setTaxSynced(true);
     }
   }, [business, taxSynced]);
+
+  if (data.loading) {
+    return (
+      <AppShell title="New invoice">
+        <p className="text-ink-muted">Loading…</p>
+      </AppShell>
+    );
+  }
 
   if (!business) {
     return (
