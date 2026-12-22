@@ -137,6 +137,7 @@ export async function createInvoiceCloud(input: {
   dueDate: string;
   notes: string;
   interstate?: boolean;
+  language?: Invoice["language"];
   client: Invoice["client"];
   items: Invoice["items"];
 }): Promise<Invoice> {
@@ -154,7 +155,11 @@ export async function createInvoiceCloud(input: {
 
 export async function patchInvoiceCloud(
   id: string,
-  patch: { status?: Invoice["status"]; notes?: string }
+  patch: {
+    status?: Invoice["status"];
+    notes?: string;
+    language?: Invoice["language"];
+  }
 ): Promise<Invoice> {
   const res = await fetch(`/api/invoices/${id}`, {
     method: "PATCH",

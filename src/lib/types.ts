@@ -1,4 +1,5 @@
 import type { CountryCode } from "./countries";
+import type { InvoiceLanguage } from "./invoice-i18n";
 
 export type BusinessProfile = {
   name: string;
@@ -49,6 +50,8 @@ export type Invoice = {
   notes: string;
   /** India only: true = IGST (interstate), false = CGST+SGST (intra-state) */
   interstate?: boolean;
+  /** Display language for the invoice document */
+  language?: InvoiceLanguage;
   shareToken?: string | null;
   createdAt: string;
   updatedAt: string;

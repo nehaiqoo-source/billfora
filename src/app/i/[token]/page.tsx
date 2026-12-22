@@ -42,6 +42,7 @@ export default async function PublicInvoicePage({ params }: Props) {
     dueDate: row.dueDate,
     notes: row.notes,
     interstate: row.interstate,
+    language: (row.language ?? "en") as Invoice["language"],
     client: JSON.parse(row.clientJson),
     items: JSON.parse(row.itemsJson),
     createdAt: row.createdAt.toISOString(),

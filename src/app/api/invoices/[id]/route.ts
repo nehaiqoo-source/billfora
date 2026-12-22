@@ -2,11 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getRequestUser } from "@/lib/request-user";
+import { INVOICE_LANGUAGE_CODES } from "@/lib/invoice-i18n";
 import { serializeInvoice } from "@/lib/invoice-serialize";
 
 const patchSchema = z.object({
   status: z.enum(["draft", "sent", "paid"]).optional(),
   notes: z.string().max(5000).optional(),
+  language: z.enum(INVOICE_LANGUAGE_CODES).optional(),
 });
 
 type Ctx = { params: Promise<{ id: string }> };

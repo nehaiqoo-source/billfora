@@ -8,6 +8,10 @@ import { AppShell } from "@/components/AppShell";
 import { getCountry } from "@/lib/countries";
 import { createInvoiceCloud, useCloudData } from "@/lib/cloud-store";
 import {
+  INVOICE_LANGUAGES,
+  type InvoiceLanguage,
+} from "@/lib/invoice-i18n";
+import {
   computeInvoiceTotals,
   formatMoney,
   lineSubtotal,
@@ -60,6 +64,7 @@ export default function NewInvoicePage() {
   const [issueDate, setIssueDate] = useState(todayISO);
   const [dueDate, setDueDate] = useState(() => plusDaysISO(14));
   const [notes, setNotes] = useState("");
+  const [language, setLanguage] = useState<InvoiceLanguage>("en");
   const [interstate, setInterstate] = useState(false);
   const [taxSynced, setTaxSynced] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -129,6 +134,7 @@ export default function NewInvoicePage() {
         issueDate,
         dueDate,
         notes,
+        language,
         interstate: country.gstSplit ? interstate : false,
         client,
         items: items.map((it) => ({
@@ -391,6 +397,22 @@ export default function NewInvoicePage() {
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
               />
+            </div>
+            <div className="field sm:col-span-2">
+              <label htmlFor="invoiceLanguage">Invoice language</label>
+              <select
+                id="invoiceLanguage"
+                value={language}
+                onChange={(e) =>
+                  setLanguage(e.target.value as InvoiceLanguage)
+                }
+              >
+                {INVOICE_LANGUAGES.map((lang) => (
+                  <option key={lang.code} value={lang.code}>
+                    {lang.name} ({lang.nativeName})
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="field sm:col-span-2">
               <label htmlFor="notes">Notes</label>

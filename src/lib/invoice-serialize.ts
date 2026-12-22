@@ -6,6 +6,7 @@ export function serializeInvoice(row: {
   dueDate: string;
   notes: string;
   interstate: boolean;
+  language?: string;
   clientJson: string;
   itemsJson: string;
   shareToken?: string | null;
@@ -20,6 +21,7 @@ export function serializeInvoice(row: {
     dueDate: row.dueDate,
     notes: row.notes,
     interstate: row.interstate,
+    language: row.language ?? "en",
     client: JSON.parse(row.clientJson),
     items: JSON.parse(row.itemsJson),
     shareToken: row.shareToken ?? null,

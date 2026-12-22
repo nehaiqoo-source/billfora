@@ -5,6 +5,10 @@ import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { InvoiceDocument } from "@/components/InvoiceDocument";
 import { patchInvoiceCloud, useCloudData } from "@/lib/cloud-store";
+import {
+  INVOICE_LANGUAGES,
+  type InvoiceLanguage,
+} from "@/lib/invoice-i18n";
 
 export default function InvoiceDetailPage({
   params,
@@ -55,6 +59,16 @@ export default function InvoiceDetailPage({
     );
   }
 
+  async function changeLanguage(lang: InvoiceLanguage) {
+    setBusy(true);
+    try {
+      await patchInvoiceCloud(invoice!.id, { language: lang });
+      await data.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function markPaid() {
     setBusy(true);
     try {
@@ -93,6 +107,21 @@ export default function InvoiceDetailPage({
       title={invoice.number}
       actions={
         <>
+          <select
+            aria-label="Invoice language"
+            className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink"
+            disabled={busy}
+            value={invoice.language ?? "en"}
+            onChange={(e) =>
+              void changeLanguage(e.target.value as InvoiceLanguage)
+            }
+          >
+            {INVOICE_LANGUAGES.map((lang) => (
+              <option key={lang.code} value={lang.code}>
+                {lang.name} ({lang.nativeName})
+              </option>
+            ))}
+          </select>
           {invoice.status !== "paid" ? (
             <button
               type="button"

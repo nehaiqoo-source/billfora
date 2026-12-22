@@ -1,4 +1,5 @@
 import { getCountry } from "@/lib/countries";
+import { getInvoiceLabels } from "@/lib/invoice-i18n";
 import {
   computeInvoiceTotals,
   formatDate,
@@ -58,6 +59,16 @@ export function InvoiceDocument({
   business: BusinessProfile;
 }) {
   const country = getCountry(business.countryCode);
+  const labels = getInvoiceLabels(invoice.language);
+  const isTaxInvoice =
+    Boolean(country.gstSplit) ||
+    country.invoiceTitle.toLowerCase().includes("tax");
+  const displayTitle =
+    labels.code === "en"
+      ? country.invoiceTitle
+      : isTaxInvoice
+        ? labels.taxInvoiceTitle
+        : labels.invoiceTitle;
   const totals = computeInvoiceTotals(
     invoice.items,
     country,
@@ -76,28 +87,32 @@ export function InvoiceDocument({
   );
 
   return (
-    <article className="invoice-sheet mx-auto max-w-3xl bg-[#faf8f3] border border-line rounded-lg shadow-[0_8px_30px_rgba(28,25,20,0.06)] p-8 sm:p-10 print:shadow-none print:border-0">
+    <article
+      dir={labels.dir ?? "ltr"}
+      lang={labels.code}
+      className="invoice-sheet mx-auto max-w-3xl bg-[#faf8f3] border border-line rounded-lg shadow-[0_8px_30px_rgba(28,25,20,0.06)] p-8 sm:p-10 print:shadow-none print:border-0"
+    >
       <header className="flex flex-col gap-6 sm:flex-row sm:justify-between sm:items-start border-b border-line pb-6">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-teal mb-2">
             BillFora
           </p>
           <h1 className="font-[family-name:var(--font-display)] text-3xl sm:text-4xl font-semibold tracking-tight text-ink">
-            {country.invoiceTitle}
+            {displayTitle}
           </h1>
           <p className="mt-2 text-sm text-ink-muted">
             {invoice.number}
             <span className="mx-2 text-line">·</span>
-            <span className="capitalize">{invoice.status}</span>
+            <span>{labels.status[invoice.status] ?? invoice.status}</span>
           </p>
         </div>
         <div className="text-sm sm:text-right space-y-1">
           <p>
-            <span className="text-ink-muted">Issue </span>
+            <span className="text-ink-muted">{labels.issue} </span>
             {formatDate(invoice.issueDate, country.dateFormat)}
           </p>
           <p>
-            <span className="text-ink-muted">Due </span>
+            <span className="text-ink-muted">{labels.due} </span>
             {formatDate(invoice.dueDate, country.dateFormat)}
           </p>
           <p className="text-ink-muted">{country.currency}</p>
@@ -107,7 +122,7 @@ export function InvoiceDocument({
       <div className="mt-8 grid gap-8 sm:grid-cols-2">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">
-            From
+            {labels.from}
           </p>
           <p className="font-semibold text-ink">{business.name}</p>
           {fromLines.map((l, idx) => (
@@ -127,7 +142,7 @@ export function InvoiceDocument({
         </div>
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">
-            Bill to
+            {labels.billTo}
           </p>
           <p className="font-semibold text-ink">{invoice.client.name}</p>
           {toLines.map((l, idx) => (
@@ -149,10 +164,8 @@ export function InvoiceDocument({
 
       {country.gstSplit ? (
         <p className="mt-4 text-xs text-ink-muted">
-          Supply type:{" "}
-          {invoice.interstate
-            ? "Interstate (IGST)"
-            : "Intra-state (CGST + SGST)"}
+          {labels.supplyType}:{" "}
+          {invoice.interstate ? labels.interstate : labels.intrastate}
         </p>
       ) : null}
 
@@ -160,14 +173,20 @@ export function InvoiceDocument({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b-2 border-ink text-left text-xs uppercase tracking-wider text-ink-muted">
-              <th className="py-2 pr-3 font-semibold">Description</th>
+              <th className="py-2 pr-3 font-semibold">{labels.description}</th>
               {country.showHsn ? (
-                <th className="py-2 pr-3 font-semibold">HSN</th>
+                <th className="py-2 pr-3 font-semibold">{labels.hsn}</th>
               ) : null}
-              <th className="py-2 pr-3 font-semibold text-right">Qty</th>
-              <th className="py-2 pr-3 font-semibold text-right">Rate</th>
-              <th className="py-2 pr-3 font-semibold text-right">Tax %</th>
-              <th className="py-2 font-semibold text-right">Amount</th>
+              <th className="py-2 pr-3 font-semibold text-right">
+                {labels.qty}
+              </th>
+              <th className="py-2 pr-3 font-semibold text-right">
+                {labels.rate}
+              </th>
+              <th className="py-2 pr-3 font-semibold text-right">
+                {labels.taxPct}
+              </th>
+              <th className="py-2 font-semibold text-right">{labels.amount}</th>
             </tr>
           </thead>
           <tbody>
@@ -200,23 +219,23 @@ export function InvoiceDocument({
       <div className="mt-6 flex justify-end">
         <dl className="w-full max-w-xs space-y-2 text-sm">
           <div className="flex justify-between gap-6">
-            <dt className="text-ink-muted">Subtotal</dt>
+            <dt className="text-ink-muted">{labels.subtotal}</dt>
             <dd className="tabular-nums font-medium">{money(totals.subtotal)}</dd>
           </div>
           {country.gstSplit && !invoice.interstate ? (
             <>
               <div className="flex justify-between gap-6">
-                <dt className="text-ink-muted">CGST</dt>
+                <dt className="text-ink-muted">{labels.cgst}</dt>
                 <dd className="tabular-nums">{money(totals.cgst ?? 0)}</dd>
               </div>
               <div className="flex justify-between gap-6">
-                <dt className="text-ink-muted">SGST</dt>
+                <dt className="text-ink-muted">{labels.sgst}</dt>
                 <dd className="tabular-nums">{money(totals.sgst ?? 0)}</dd>
               </div>
             </>
           ) : country.gstSplit && invoice.interstate ? (
             <div className="flex justify-between gap-6">
-              <dt className="text-ink-muted">IGST</dt>
+              <dt className="text-ink-muted">{labels.igst}</dt>
               <dd className="tabular-nums">{money(totals.igst ?? 0)}</dd>
             </div>
           ) : (
@@ -226,7 +245,7 @@ export function InvoiceDocument({
             </div>
           )}
           <div className="flex justify-between gap-6 border-t border-ink pt-2 text-base">
-            <dt className="font-semibold">Total</dt>
+            <dt className="font-semibold">{labels.total}</dt>
             <dd className="tabular-nums font-semibold text-teal">
               {money(totals.grandTotal)}
             </dd>
@@ -237,7 +256,7 @@ export function InvoiceDocument({
       {invoice.notes ? (
         <div className="mt-8 border-t border-line pt-4">
           <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1">
-            Notes
+            {labels.notes}
           </p>
           <p className="text-sm whitespace-pre-wrap text-ink-muted">
             {invoice.notes}

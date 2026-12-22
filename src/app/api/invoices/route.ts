@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCountry, type CountryCode } from "@/lib/countries";
 import { getRequestUser } from "@/lib/request-user";
+import { INVOICE_LANGUAGE_CODES } from "@/lib/invoice-i18n";
 import { newShareToken, serializeInvoice } from "@/lib/invoice-serialize";
 
 const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
@@ -35,6 +36,7 @@ const createSchema = z.object({
   dueDate: isoDateSchema,
   notes: z.string().max(5000).optional().default(""),
   interstate: z.boolean().optional().default(false),
+  language: z.enum(INVOICE_LANGUAGE_CODES).optional().default("en"),
   client: clientSchema,
   items: z.array(lineSchema).min(1).max(200),
 });
@@ -129,6 +131,7 @@ export async function POST(req: Request) {
         dueDate: parsed.data.dueDate,
         notes: parsed.data.notes ?? "",
         interstate: parsed.data.interstate ?? false,
+        language: parsed.data.language ?? "en",
         clientJson: JSON.stringify(parsed.data.client),
         itemsJson: JSON.stringify(parsed.data.items),
         shareToken,

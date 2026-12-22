@@ -90,6 +90,8 @@ model Invoice {
   dueDate    String
   notes      String   @default("")
   interstate Boolean  @default(false)
+  /// Display language code (en, hi, de, fr, es, nl, pt, ar, ja)
+  language   String   @default("en")
   /// JSON: client object
   clientJson String
   /// JSON: line items array
